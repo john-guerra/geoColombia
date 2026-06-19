@@ -71,17 +71,18 @@ re-tune, re-measure; don't eyeball. Key facts baked in:
 - **Mercator centers = island centroids** so each island sits centered in its (symmetric) clip box;
   off-center mercators clip the island.
 
-## Consumed by the elecciones2026 viz (local, unpublished)
+## Consumed by the elecciones2026 viz (via npm)
 
-The `~/workspace/elecciones2026` Observable Framework app uses this package's projection in
-`historia.md` and `mapas.md`. Framework resolves `npm:` from a CDN, so it can't import an unpublished
-local package — instead `viz/scripts/sync-geocolombia.mjs` **mirrors** `src/*` into
-`viz/src/lib/geoColombia/`, rewriting `from "d3-geo"` → `from "npm:d3-geo"` (run via the viz's
-`predev`/`prebuild`). **This package stays the source of truth**; edit here, not in the mirror.
+The `~/workspace/elecciones2026` Observable Framework app depends on the **published** package.
+Projections are imported as `npm:@john-guerra/geo-colombia` (Framework resolves from jsDelivr);
+the TopoJSON (`./topojson`) and consulados map (`./consulados`) are copied into the viz source tree
+as local files by `viz/scripts/sync-geocolombia.mjs` on `predev`/`prebuild`. **Publish a new
+version here, then bump the dependency in `viz/package.json`** to roll changes into the viz.
 
 ## Conventions
 
 - Pure ESM, `d3-geo` as the only runtime dep. No build step (ship `src/` + `data/`).
-- Do not publish without the author's go-ahead.
+- Published to npm (v0.1.0+). `npm publish --access public` after a `version` bump; `prepublishOnly`
+  runs the tests. Confirm with the author before publishing a new version.
 - Keep `geoColombia` a clean drop-in for `geoTransverseMercator().rotate(...)` (no `.center()` —
   `fitExtent` won't override it, which would shift consumers).
