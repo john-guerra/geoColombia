@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@john-guerra/geo-colombia — projections</title>
+<script type="importmap">
+{
+  "imports": {
+    "d3-geo": "https://cdn.jsdelivr.net/npm/d3-geo@3/+esm",
+    "d3-selection": "https://cdn.jsdelivr.net/npm/d3-selection@3/+esm",
+    "d3-zoom": "https://cdn.jsdelivr.net/npm/d3-zoom@3/+esm",
+    "topojson-client": "https://cdn.jsdelivr.net/npm/topojson-client@3/+esm"
+  }
+}
+</script>
+<style>
+  :root { --ink:#1a2b3c; --sea:#eef3f6; }
+  body { margin:0; font:14px/1.5 system-ui, sans-serif; color:var(--ink); background:#fff; }
+  header { padding:12px 18px; border-bottom:1px solid #e6e9ec; display:flex; gap:12px 16px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; }
+  header code { background:#f3f5f7; padding:1px 5px; border-radius:4px; }
+  .group { display:flex; gap:6px; align-items:center; }
+  .group + .group { margin-left:8px; }
+  .controls { margin-left:auto; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  button { font:13px system-ui; padding:5px 11px; border:1px solid #cfd6dc; background:#fff; border-radius:6px; cursor:pointer; }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button:disabled { opacity:.4; cursor:default; }
+  #map { display:block; width:100%; height:calc(100vh - 92px); }
+  .land, .island, .world-land { fill:#cdd8df; stroke:#fff; stroke-width:0.4px; } /* all land one colour — this is a projection demo */
+  .mesh { fill:none; stroke:#fff; stroke-width:0.5px; pointer-events:none; }
+  .sphere { fill:var(--sea); stroke:#c4ccd2; stroke-width:0.6px; }
+  .world-land { stroke-width:0.3px; }
+  .border { fill:none; stroke:#8a949c; stroke-width:1px; stroke-dasharray:2 2; pointer-events:none; }
+  .hint { font-size:12px; color:#6b7680; }
+</style>
+</head>
+<body>
+<header>
+  <h1><code>@john-guerra/geo-colombia</code></h1>
+  <div class="controls">
+    <div class="group" id="projButtons">
+      <button data-p="geoColombia">geoColombia</button>
+      <button data-p="geoColombiaComposite">Composite</button>
+      <button data-p="geoColombiaCompositeWorld" class="on">CompositeWorld</button>
+    </div>
+    <div class="group">
+      <button id="bDept" class="on">Departamentos</button>
+      <button id="bMuni">Municipios</button>
+    </div>
+  </div>
+</header>
+<div class="hint" style="padding:4px 18px;">Pure geometry — the projections only. <code>CompositeWorld</code> adds a mini world in the SW corner for the overseas (consulado) vote. Scroll to zoom, drag to pan.</div>
+<svg id="map"></svg>
+
+<script type="module">
+import { geoPath } from "d3-geo";
+import { select } from "d3-selection";
+import { zoom, zoomIdentity } from "d3-zoom";
+import { feature, mesh } from "topojson-client";
+import { geoColombia, geoColombiaComposite, geoColombiaCompositeWorld, sanAndresProvidencia } from "../src/index.js";
+
+const topo = await (await fetch("../data/colombia.topo.json")).json();
+const wtopo = await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")).json();
+const countries = feature(wtopo, wtopo.objects.countries).features;
+
+const notSA = (g) => g.properties.DPTO_CCDGO !== "88"; // dept 88 drawn from the hi-res island data
+const depts = feature(topo, topo.objects.MGN_ANM_DPTOS);
+const munis = feature(topo, topo.objects.MGN_ANM_MPIOS);
+const mainlandDepts = { type: "FeatureCollection", features: depts.features.filter(notSA) };
+const deptMesh = mesh(topo, topo.objects.MGN_ANM_DPTOS, (a, b) => a !== b && notSA(a) && notSA(b));
+const muniMainland = { type: "FeatureCollection", features: munis.features.filter((m) => String(m.properties.MPIO_CDPMP).slice(0, -3) !== "88") };
+const muniMesh = mesh(topo, topo.objects.MGN_ANM_MPIOS, (a, b) => a !== b);
+
+const FACTORY = { geoColombia, geoColombiaComposite, geoColombiaCompositeWorld };
+
+const svg = select("#map");
+const g = svg.append("g");
+let proj = "geoColombiaCompositeWorld", level = "dept";
+
+function drawWorld(path) {
+  g.append("path").attr("class", "sphere").attr("d", path({ type: "Sphere" }));
+  g.append("path").attr("class", "world-land").attr("d", path({ type: "FeatureCollection", features: countries }));
+}
+
+function render() {
+  const { width, height } = svg.node().getBoundingClientRect();
+  g.selectAll("*").remove();
+  const ext = [[14, 14], [width - 14, height - 14]];
+
+  const P = FACTORY[proj]().fitExtent(ext, mainlandDepts);
+  const path = geoPath(P);
+  if (level === "dept") {
+    g.append("path").attr("class", "land").attr("d", path(mainlandDepts));
+    g.append("path").attr("class", "mesh").attr("d", path(deptMesh));
+  } else {
+    g.append("path").attr("class", "land").attr("d", path(muniMainland));
+    g.append("path").attr("class", "mesh").attr("stroke-width", 0.25).attr("d", path(muniMesh));
+  }
+  // Islands inset exists on the composites (not on the base projection).
+  if (proj !== "geoColombia") g.append("path").attr("class", "island").attr("d", path(sanAndresProvidencia));
+
+  // World inset (compositeWorld only): faint world + consulado countries highlighted, drawn via .world().
+  if (proj === "geoColombiaCompositeWorld") drawWorld(geoPath(P.world()));
+
+  if (P.getCompositionBorders) g.append("path").attr("class", "border").attr("d", P.getCompositionBorders());
+}
+
+svg.call(zoom().scaleExtent([1, 40]).on("zoom", (e) => g.attr("transform", e.transform)));
+
+function setProj(p) {
+  proj = p;
+  select("#projButtons").selectAll("button").classed("on", function () { return this.dataset.p === p; });
+  render();
+}
+function setLevel(lvl) { level = lvl; select("#bDept").classed("on", lvl === "dept"); select("#bMuni").classed("on", lvl === "muni"); render(); }
+select("#projButtons").selectAll("button").on("click", function () { setProj(this.dataset.p); });
+select("#bDept").on("click", () => setLevel("dept"));
+select("#bMuni").on("click", () => setLevel("muni"));
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>

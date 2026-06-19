@@ -1,0 +1,62 @@
+{
+  "name": "@john-guerra/geo-colombia",
+  "version": "0.1.0",
+  "description": "Colombia for data viz: d3 projections (a base Transverse Mercator and an albersUsa-style composite that insets San Andrés y Providencia), plus ready-to-use departamento/municipio GeoJSON & TopoJSON. Independent subpath exports.",
+  "keywords": [
+    "d3",
+    "d3-geo",
+    "projection",
+    "composite",
+    "colombia",
+    "san-andres",
+    "providencia",
+    "albersUsa",
+    "geojson",
+    "topojson",
+    "map",
+    "cartography",
+    "departamentos",
+    "municipios"
+  ],
+  "homepage": "https://github.com/john-guerra/geoColombia#readme",
+  "bugs": "https://github.com/john-guerra/geoColombia/issues",
+  "license": "MIT",
+  "author": "John Alexis Guerra Gómez (https://johnguerra.co)",
+  "type": "module",
+  "main": "src/index.js",
+  "module": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./islands": "./src/islands.js",
+    "./islands.json": "./src/sanAndresProvidencia.json",
+    "./consulados": "./src/consulados.json",
+    "./topojson": "./data/colombia.topo.json",
+    "./geojson/departments": "./data/departments.geo.json",
+    "./geojson/municipalities": "./data/municipalities.geo.json"
+  },
+  "files": [
+    "src",
+    "data"
+  ],
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/john-guerra/geoColombia.git"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build:data": "node scripts/build-data.mjs",
+    "example": "http-server -p 8099 -c-1 ."
+  },
+  "dependencies": {
+    "d3-geo": "1 - 3"
+  },
+  "peerDependencies": {
+    "d3-geo": "1 - 3"
+  },
+  "devDependencies": {
+    "http-server": "^14",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1"
+  }
+}
